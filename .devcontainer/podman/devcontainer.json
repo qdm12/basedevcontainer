@@ -1,14 +1,9 @@
 {
-    // See https://containers.dev/implementors/json_reference/
+    // See https://containers.dev/implementors/json_reference/. The image's devcontainer.metadata
+    // label already provides part of this configuration, and the keys below win over it:
+    // see .devcontainer/README.md.
     "name": "project-dev",
-    // The image builds an unprivileged account (uid/gid 1000 by default, name `user`)
-    // and runs as it. Keep this value in sync with the USERNAME build argument, and
-    // with the /home/user paths below, if you rebuild the image with other values.
-    "remoteUser": "user",
     "containerEnv": {
-        "TZ": "", // User defined timezone
-        "GH_TOKEN": "${localEnv:GH_TOKEN}", // GitHub token for GitHub CLI, used for `gh auth login` in the container
-        "SSH_AUTH_SOCK": "/tmp/ssh-agent.sock", // Comment out if not using the SSH agent
         // podman is the podman-remote symlink of the image, and since Podman 5 it ignores
         // DOCKER_HOST: it resolves its destination from its own connection configuration,
         // defaulting to ${XDG_RUNTIME_DIR}/podman/podman.sock, which does not exist here -
@@ -24,7 +19,7 @@
     "build": {
         "dockerfile": "../Dockerfile",
         // The unprivileged account the image creates and runs as (see the README,
-        // "Non-root user"). They must match "remoteUser" above and the /home/user
+        // "Non-root user"). They must match the account the image runs as and the /home/user
         // mount targets below. Rootless podman needs no DOCKER_GID: its socket already
         // belongs to you, and --userns=keep-id below maps your host UID into the container.
         "args": {
@@ -46,7 +41,6 @@
         // the image owns, and podman-only: the Docker engine rejects this flag.
         "--userns=keep-id"
     ],
-    "postCreateCommand": "~/.ssh.sh",
     // Mount the checkout at the SAME absolute path it has on the host. A path handed
     // to the host engine (`docker run -v $PWD/data:/data`, build contexts) then refers
     // to the same files inside and outside the container.
@@ -141,34 +135,5 @@
             "target": "/home/user/.config/containers/auth.json",
             "type": "bind"
         }
-    ],
-    "customizations": {
-        "vscode": {
-            "extensions": [
-                "IBM.output-colorizer",
-                "eamodio.gitlens",
-                "mhutchie.git-graph",
-                "davidanson.vscode-markdownlint",
-                "shardulm94.trailing-spaces",
-                "alefragnani.Bookmarks",
-                "Gruntfuggly.todo-tree",
-                "mohsen1.prettify-json",
-                "quicktype.quicktype",
-                "spikespaz.vscode-smoothtype",
-                "stkb.rewrap",
-                "vscode-icons-team.vscode-icons",
-                "ms-azuretools.vscode-docker",
-                "tamasfe.even-better-toml"
-            ],
-            "settings": {
-                "files.eol": "\n",
-                "terminal.integrated.env.linux": {
-                    "SSH_AUTH_SOCK": "/tmp/ssh-agent.sock"
-                },
-                "remote.extensionKind": {
-                    "ms-azuretools.vscode-docker": "workspace"
-                }
-            }
-        }
-    }
+    ]
 }

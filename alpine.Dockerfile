@@ -160,5 +160,43 @@ RUN set -eux && \
     done && \
     chmod 700 /root
 
+# Dev container metadata, read from the image by the VSCode Dev Containers extension and by
+# the Dev Containers CLI: https://containers.dev/implementors/spec/#image-metadata
+# What it carries, and how a devcontainer.json merges over it, is documented in
+# .devcontainer/README.md.
+LABEL devcontainer.metadata="[ \
+    { \
+        \"postCreateCommand\": \"~/.ssh.sh\", \
+        \"containerEnv\": { \
+            \"TZ\": \"\${localEnv:TZ}\", \
+            \"SSH_AUTH_SOCK\": \"/tmp/ssh-agent.sock\", \
+            \"GH_TOKEN\": \"\${localEnv:GH_TOKEN}\" \
+        }, \
+        \"customizations\": {\"vscode\": { \
+            \"extensions\": [ \
+                \"alefragnani.Bookmarks\", \
+                \"davidanson.vscode-markdownlint\", \
+                \"eamodio.gitlens\", \
+                \"Gruntfuggly.todo-tree\", \
+                \"IBM.output-colorizer\", \
+                \"mhutchie.git-graph\", \
+                \"mohsen1.prettify-json\", \
+                \"ms-azuretools.vscode-docker\", \
+                \"quicktype.quicktype\", \
+                \"shardulm94.trailing-spaces\", \
+                \"spikespaz.vscode-smoothtype\", \
+                \"stkb.rewrap\", \
+                \"tamasfe.even-better-toml\", \
+                \"vscode-icons-team.vscode-icons\" \
+            ], \
+            \"settings\": { \
+                \"files.eol\": \"\\n\", \
+                \"terminal.integrated.env.linux\": {\"SSH_AUTH_SOCK\": \"/tmp/ssh-agent.sock\"}, \
+                \"remote.extensionKind\": {\"ms-azuretools.vscode-docker\": \"workspace\"} \
+            } \
+        }} \
+    } \
+]"
+
 USER ${USERNAME}
 WORKDIR ${USER_HOME}

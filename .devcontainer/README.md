@@ -10,6 +10,28 @@ It works on Linux, Windows (WSL2) and OSX.
 - [VS code dev containers extension](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers) installed
 - [Docker](https://www.docker.com) **or** [Podman](https://podman.io) installed and running
 
+## Where the configuration lives
+
+A part of the configuration of this dev container is baked into the container image, as the [`devcontainer.metadata` label](https://containers.dev/implementors/spec/#image-metadata):
+
+| Label key | Value |
+| --- | --- |
+| `postCreateCommand` | [`~/.ssh.sh`](https://github.com/qdm12/basedevcontainer/blob/master/.ssh.sh) |
+| `containerEnv` | `TZ` and `GH_TOKEN`, read from the host variables of the same name, and `SSH_AUTH_SOCK=/tmp/ssh-agent.sock` |
+| `customizations.vscode` | the VSCode extensions and settings |
+
+What are left in `devcontainer.json` ([docker](docker/devcontainer.json) or [podman](podman/devcontainer.json)) are:
+
+- what a the Dockerfile label cannot carry: `name`, `build`, `runArgs`, `workspaceFolder`
+- the volume mounts, to ease modifications and be easily commented if needed.
+
+Your `devcontainer.json` is applied after the label and merges information differently:
+
+- `containerEnv` overrides key by key, not the entire dev container label-defined environment variables
+- `postCreateCommand` is **not** replaced. The image built-in `~/.ssh.sh` runs first and yours after.
+- `customizations.vscode.extensions` are added to the image pre-defined extensions. To drop a pre-defined extension, prefix its id with `-`, for example `"-ms-azuretools.vscode-docker"`.
+- `customizations.vscode.settings` are defaults for the container, and can be overridden key by key.
+
 ## Setup
 
 1. This dev container expects to bind mount several files directly, so they must exist on the host, even if empty:
@@ -112,10 +134,6 @@ This is **not the default** so `devcontainer.json` needs the following changes:
 1. Comment out with `//`
 
     ```jsonc
-    "SSH_AUTH_SOCK": "/tmp/ssh-agent.sock"
-    ```
-
-    ```jsonc
     {
         "source": "${localEnv:SSH_AUTH_SOCK}",
         "target": "/tmp/ssh-agent.sock",
@@ -133,12 +151,6 @@ This is **not the default** so `devcontainer.json` needs the following changes:
     },
     ```
 
-    ```jsonc
-    "terminal.integrated.env.linux": {
-        "SSH_AUTH_SOCK": "/tmp/ssh-agent.sock"
-    },
-    ```
-
 1. Uncomment by removing `//`:
 
     ```jsonc
@@ -149,15 +161,23 @@ This is **not the default** so `devcontainer.json` needs the following changes:
     // },
     ```
 
+1. Clear `SSH_AUTH_SOCK` using:
+
+    ```jsonc
+    "containerEnv": {
+        "SSH_AUTH_SOCK": ""
+    },
+    ```
+
+   as well as, for integrated terminals:
+
+   ```jsonc
+   "customizations": {"vscode": {"settings": {"terminal.integrated.env.linux": {"SSH_AUTH_SOCK": ""}}}},
+   ```
+
 #### No SSH
 
-If you do not want to use SSH at all, comment out
-
-```jsonc
-"SSH_AUTH_SOCK": "/tmp/ssh-agent.sock"
-```
-
-and all the ssh mounts in `devcontainer.json`:
+If you do not want to use SSH at all, comment out all the ssh mounts in `devcontainer.json`:
 
 ```jsonc
 {
@@ -182,13 +202,19 @@ and all the ssh mounts in `devcontainer.json`:
 },
 ```
 
-and
+1. Clear `SSH_AUTH_SOCK` using:
 
-```jsonc
-"terminal.integrated.env.linux": {
-    "SSH_AUTH_SOCK": "/tmp/ssh-agent.sock"
-},
-```
+    ```jsonc
+    "containerEnv": {
+        "SSH_AUTH_SOCK": ""
+    },
+    ```
+
+   as well as, for integrated terminals:
+
+   ```jsonc
+   "customizations": {"vscode": {"settings": {"terminal.integrated.env.linux": {"SSH_AUTH_SOCK": ""}}}},
+   ```
 
 ## `gh`
 
@@ -213,7 +239,7 @@ For customizations to take effect, you should "rebuild and reopen":
 Customizations available are notably:
 
 - Changes to the container image in [Dockerfile](Dockerfile)
-- Changes to VSCode **settings** and **extensions** in `devcontainer.json` (in the `podman/` or `docker/` directory, whichever you use).
+- Changes to VSCode **settings** and **extensions** in `devcontainer.json` (in the `podman/` or `docker/` directory, whichever you use), which complete/override the ones the image ships in its `LABEL`, see [Where the configuration lives](#where-the-configuration-lives).
 - Change the entrypoint script by adding a bind mount in `devcontainer.json` of a shell script to `/home/user/.welcome.sh` to replace the [current welcome script](https://github.com/qdm12/basedevcontainer/blob/master/shell/.welcome.sh). For example:
 
     ```jsonc
