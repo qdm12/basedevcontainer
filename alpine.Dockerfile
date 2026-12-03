@@ -44,8 +44,9 @@ ENV TZ=
 # AI agent tools
 RUN apk add -q --no-cache jq curl ripgrep grep
 
-# Xclip to copy/paste from/to the container
-RUN apk add -q --no-cache xclip
+# Clipboard tools to copy/paste from/to the container: xclip for X11 hosts and
+# wl-clipboard for Wayland hosts, the two protocols a TUI can reach the host clipboard with.
+RUN apk add -q --no-cache xclip wl-clipboard
 
 # Unprivileged user the container runs as.
 ARG USERNAME=user

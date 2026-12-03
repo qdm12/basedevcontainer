@@ -50,9 +50,10 @@ RUN apt-get update -y && \
     apt-get install -y --no-install-recommends jq curl ripgrep grep && \
     rm -r /var/cache/* /var/lib/apt/lists/*
 
-# Xclip to copy/paste from/to the container
+# Clipboard tools to copy/paste from/to the container: xclip for X11 hosts and
+# wl-clipboard for Wayland hosts, the two protocols a TUI can reach the host clipboard with.
 RUN apt-get update -y && \
-    apt-get install -y --no-install-recommends xclip && \
+    apt-get install -y --no-install-recommends xclip wl-clipboard && \
     rm -r /var/cache/* /var/lib/apt/lists/*
 
 # Unprivileged user the container runs as.
