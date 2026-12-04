@@ -176,7 +176,6 @@ LABEL devcontainer.metadata="[ \
         \"customizations\": {\"vscode\": { \
             \"extensions\": [ \
                 \"alefragnani.Bookmarks\", \
-                \"davidanson.vscode-markdownlint\", \
                 \"eamodio.gitlens\", \
                 \"Gruntfuggly.todo-tree\", \
                 \"IBM.output-colorizer\", \
@@ -184,6 +183,7 @@ LABEL devcontainer.metadata="[ \
                 \"mohsen1.prettify-json\", \
                 \"ms-azuretools.vscode-docker\", \
                 \"quicktype.quicktype\", \
+                \"rvben.rumdl\", \
                 \"shardulm94.trailing-spaces\", \
                 \"spikespaz.vscode-smoothtype\", \
                 \"stkb.rewrap\", \
