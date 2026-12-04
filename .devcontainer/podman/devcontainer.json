@@ -101,7 +101,7 @@
             "type": "bind,readonly"
         },
         // Commit signatures display: allowed_signers is consulted by `git log`
-        // if log.showSignature is set to true. It contains a list of public keys 
+        // if log.showSignature is set to true. It contains a list of public keys
         // and the email addresses.
         // Comment out if ~/.ssh/allowed_signers does not exist.
         {
@@ -109,11 +109,13 @@
             "target": "/home/user/.ssh/allowed_signers",
             "type": "bind,readonly"
         },
-        // Machine-specific agent context
+        // Machine-specific agent context, mounted at the filesystem root: an agent finds
+        // it by walking up from its working directory to /, so one file covers every
+        // checkout whatever `localWorkspaceFolder` is.
         {
             "source": "${localEnv:HOME}/AGENTS.md",
-            "target": "/home/user/AGENTS.md",
-            "type": "bind"
+            "target": "/AGENTS.md",
+            "type": "bind,readonly"
         },
         // Engine: the host's rootless podman, reached through its API socket and mounted at
         // Docker's canonical path, so docker and docker compose need no variable at all.
