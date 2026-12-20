@@ -49,6 +49,19 @@ else
     echo "created  $auth_file" >&2
 fi
 
+# GitHub tokens of the project, mounted read-only from the directory named after the workspace.
+# Empty on purpose: gh-token leaves gh unauthenticated when the file holds no profile, so the
+# container still starts. A bind mount refuses a missing source, so it has to exist here.
+tokens_file=$HOME/.config/devcontainer/$(basename "${GITHUB_WORKSPACE:-$PWD}")/gh-tokens.ini
+if [ -e "$tokens_file" ]; then
+    echo "present  $tokens_file" >&2
+else
+    mkdir -p "$(dirname "$tokens_file")"
+    : >"$tokens_file"
+    chmod 600 "$tokens_file"
+    echo "created  $tokens_file" >&2
+fi
+
 # The SSH agent socket has to be a real socket, not an empty file.
 if [ -n "${SSH_AUTH_SOCK:-}" ] && [ -S "$SSH_AUTH_SOCK" ]; then
     echo "present  $SSH_AUTH_SOCK" >&2
