@@ -164,6 +164,16 @@ COPY --chown="${USER_UID}:${USER_GID}" --from=rumdl /bin /usr/local/bin/rumdl
 
 COPY --chown="${USER_UID}:${USER_GID}" --from=devtainr /devtainr /usr/local/bin/devtainr
 
+# gh-token: gives the container the GitHub token of the repository it was started in, taken from
+# that project's own gh-tokens.ini.
+# link-agent-skills makes the skills below findable by every agent.
+COPY --chown="${USER_UID}:${USER_GID}" --chmod=755 bin/gh-token bin/link-agent-skills /usr/local/bin/
+
+# The skill to use gh-tokens, so an agent in any project started from this image knows the interface.
+# It goes to .agents/skills, the discovery path Pi, Codex and OpenCode share. Claude Code reads
+# ~/.claude/skills instead, so link-agent-skills links it there when the container starts.
+COPY --chown="${USER_UID}:${USER_GID}" skills/gh-tokens ${USER_HOME}/.agents/skills/gh-tokens
+
 # dpkg refuses to unpack when it is not run by root unless told otherwise; with
 # force-not-root its maintainer scripts run as the calling user and their root-only
 # steps fail softly.
@@ -199,10 +209,10 @@ RUN set -eux && \
 LABEL devcontainer.metadata="[ \
     { \
         \"postCreateCommand\": \"~/.ssh.sh\", \
+        \"postStartCommand\": \"gh-token render && link-agent-skills\", \
         \"containerEnv\": { \
             \"TZ\": \"\${localEnv:TZ}\", \
-            \"SSH_AUTH_SOCK\": \"/tmp/ssh-agent.sock\", \
-            \"GH_TOKEN\": \"\${localEnv:GH_TOKEN}\" \
+            \"SSH_AUTH_SOCK\": \"/tmp/ssh-agent.sock\" \
         }, \
         \"customizations\": {\"vscode\": { \
             \"extensions\": [ \

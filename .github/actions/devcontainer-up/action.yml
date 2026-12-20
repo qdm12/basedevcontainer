@@ -73,7 +73,8 @@ runs:
       run: |
         set -eu
         # Isolated home directory, shared by the three steps below: the bind
-        # mounted ~/.gitconfig, ~/.zsh_history, ~/AGENTS.md, ~/.ssh/* and
+        # mounted ~/.gitconfig, ~/.zsh_history, ~/AGENTS.md, ~/.ssh/*,
+        # ~/.config/devcontainer/<project>/gh-tokens.ini and
         # ~/.config/containers/auth.json come from mock files there instead of
         # the runner's, and rootless Podman keeps its image store under $HOME,
         # so the image loaded here stays visible to the later steps.

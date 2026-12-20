@@ -43,6 +43,9 @@ Base Alpine development container for Visual Studio Code, used as base image by 
   - [`rumdl`](https://github.com/rvben/rumdl) for Markdown linting
   - [`bit`](https://github.com/chriswalz/bit)
   - [`devtainr`](https://github.com/qdm12/devtainr)
+  - `gh-token` and `link-agent-skills`, the two helpers the image runs at container start
+- GitHub authentication for `gh` from a per-project token file, bind mounted read-only and rendered into `gh`'s configuration at container start; several profiles, and one identity per command. See [`gh`](.devcontainer/README.md#gh)
+- Ships the [`gh-tokens`](skills/gh-tokens/SKILL.md) [Agent Skill](https://github.com/agentskills/agentskills) at `~/.agents/skills/gh-tokens`, linked into `~/.claude/skills` so every agent harness finds it
 - Custom integrated terminal
   - Based on zsh and [oh-my-zsh](https://github.com/robbyrussell/oh-my-zsh)
   - Uses the [Powerlevel10k](https://github.com/romkatv/powerlevel10k) theme
