@@ -1,8 +1,16 @@
 {
     // See https://containers.dev/implementors/json_reference/. The image's devcontainer.metadata
-    // label already provides part of this configuration, and the keys below win over it:
-    // see .devcontainer/README.md.
+    // label already provides part of this configuration. This file is merged into it key by key,
+    // and the merge is not uniform: see .devcontainer/README.md#where-the-configuration-lives.
     "name": "project-dev",
+    // Do not set "remoteUser": the image runs as an unprivileged account (uid/gid 1000, name `user`),
+    // `--userns=keep-id` rewrites the stored user to the numeric `1000:1000`, and Podman drops the
+    // container's ambient capabilities from any exec whose --user string does not match it exactly:
+    // naming the account, or the bare `1000`, starts the editor server and every terminal under it
+    // with none of the capabilities of `capAdd` below (i.e. `SYS_PTRACE`, so no dlv), at uid 1000 all
+    // the same. Leaving the key out passes no --user at all, and the capabilities hold.
+    // TZ and SSH_AUTH_SOCK come from the image's label: only what the image cannot know, the
+    // engine this configuration drives, is set here.
     "containerEnv": {
         // podman is the podman-remote symlink of the image, and since Podman 5 it ignores
         // DOCKER_HOST: it resolves its destination from its own connection configuration,
@@ -17,17 +25,7 @@
         "DOCKER_BUILDKIT": "0"
     },
     "build": {
-        "dockerfile": "../Dockerfile",
-        // The unprivileged account the image creates and runs as (see the README,
-        // "Non-root user"). They must match the account the image runs as and the /home/user
-        // mount targets below. Rootless podman needs no DOCKER_GID: its socket already
-        // belongs to you, and --userns=keep-id below maps your host UID into the container.
-        "args": {
-            "USERNAME": "user",
-            "GROUP_NAME": "user",
-            "USER_UID": "1000",
-            "USER_GID": "1000"
-        }
+        "dockerfile": "../Dockerfile"
     },
     "runArgs": [
         // Note:
@@ -41,6 +39,12 @@
         // the image owns, and podman-only: the Docker engine rejects this flag.
         "--userns=keep-id"
     ],
+    // The engine also places these in the ambient set of the container's init process,
+    // so the unprivileged container user holds them without sudo, even under `--userns=keep-id`.
+    "capAdd": [],
+    "securityOpt": [],
+    // The image's label carries ~/.ssh.sh and runs it before this command.
+    "postCreateCommand": "",
     // Mount the checkout at the SAME absolute path it has on the host. A path handed
     // to the host engine (`docker run -v $PWD/data:/data`, build contexts) then refers
     // to the same files inside and outside the container.
@@ -66,9 +70,10 @@
         },
         // GitHub tokens of this repository, one file per project, never committed. Written by hand
         // on the host, mode 600; read-only, so nothing running in the container can rewrite or
-        // delete it. gh-token renders its default profile into ~/.config/gh/hosts.yml when the
-        // container starts. See the README section "gh" and skills/gh-tokens/SKILL.md at the
-        // repository root.
+        // delete it. gh-token, shipped by the base image, renders its default profile into
+        // ~/.config/gh/hosts.yml when the container starts. See the "gh" section of README.md next
+        // to this file, and the skill the base image ships:
+        // https://github.com/qdm12/basedevcontainer/blob/master/skills/gh-tokens/SKILL.md
         {
             "source": "${localEnv:HOME}/.config/devcontainer/${localWorkspaceFolderBasename}/gh-tokens.ini",
             "target": "/home/user/.config/gh-tokens.ini",
@@ -147,5 +152,14 @@
             "target": "/home/user/.config/containers/auth.json",
             "type": "bind"
         }
-    ]
+    ],
+    // Everything the image's devcontainer.metadata label already carries is left out here. Keys
+    // added below join the label's instead of replacing them: extensions concatenate, and settings
+    // override key by key. Only what this container adds should remain below.
+    "customizations": {
+        "vscode": {
+            "extensions": [],
+            "settings": {}
+        }
+    }
 }

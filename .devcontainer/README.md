@@ -17,32 +17,35 @@ A part of the configuration of this dev container is baked into the container im
 | Label key | Value |
 | --- | --- |
 | `postCreateCommand` | [`~/.ssh.sh`](https://github.com/qdm12/basedevcontainer/blob/master/.ssh.sh) |
-| `postStartCommand` | `gh-token render && link-agent-skills`, see the [`gh` section](#gh) and [Agent context](#agent-context) |
+| `postStartCommand` | `gh-token render && link-agent-skills`, see the [`gh`](#gh) section and [Agent context](#agent-context) |
 | `containerEnv` | `TZ`, read from the host variable of the same name, and `SSH_AUTH_SOCK=/tmp/ssh-agent.sock` |
 | `customizations.vscode` | the VSCode extensions and settings |
 
 What are left in `devcontainer.json` ([docker](docker/devcontainer.json) or [podman](podman/devcontainer.json)) are:
 
-- what a the Dockerfile label cannot carry: `name`, `build`, `runArgs`, `workspaceFolder`
-- the volume mounts, to ease modifications and be easily commented if needed.
+- what the Dockerfile label cannot carry: `name`, `build`, `runArgs`, `workspaceFolder`
+- the volume mounts, to ease modifications and be easily commented if needed
+- for [podman](podman/devcontainer.json) only, `CONTAINER_HOST` and `DOCKER_BUILDKIT`: the image cannot know which engine you drive.
 
 Your `devcontainer.json` is applied after the label and merges information differently:
 
 - `containerEnv` overrides key by key, not the entire dev container label-defined environment variables
-- `postCreateCommand` is **not** replaced. The image built-in `~/.ssh.sh` runs first and yours after. Likewise `postStartCommand`: the image's `gh-token render && link-agent-skills` runs first.
+- `postCreateCommand` is **not** replaced. The image built-in `~/.ssh.sh` runs first and yours after.
+- `postStartCommand` is **not** replaced either: the image's `gh-token render && link-agent-skills` runs first, then yours. Chaining runs the other way too - a `postCreateCommand` that fails skips `postStartCommand` entirely, and `gh` then reports not logged in.
 - `customizations.vscode.extensions` are added to the image pre-defined extensions. To drop a pre-defined extension, prefix its id with `-`, for example `"-ms-azuretools.vscode-docker"`.
 - `customizations.vscode.settings` are defaults for the container, and can be overridden key by key.
 
 ## Setup
 
-1. This dev container expects to bind mount several files directly, so they must exist on the host, even if empty:
+1. This dev container expects to bind mount several files directly, so they must exist on the host, even if empty. Run these from your project directory:
 
     ```sh
     touch ~/.gitconfig # git configuration
     touch ~/.zsh_history # ZSH shell commands history
     touch ~/AGENTS.md # AI agent context file
     touch ~/.config/containers/auth.json # Container registry credentials for container engine
-    mkdir -p ~/.config/devcontainer # GitHub tokens, one sub-directory per project (see the gh section)
+    # GitHub tokens of this project, see the gh section
+    project=$(basename "$PWD") && mkdir -p ~/.config/devcontainer/$project && touch ~/.config/devcontainer/$project/gh-tokens.ini
     ```
 
    On top of these files, note by default this container bind mounts:
@@ -74,7 +77,7 @@ Your `devcontainer.json` is applied after the label and merges information diffe
 
 `~/AGENTS.md` is mounted at `/AGENTS.md`, at the root of the container filesystem, read-only. AI coding agents look for an `AGENTS.md` file in their working directory and in each of its parent directories, so a single file at `/` applies to every checkout, whatever `localWorkspaceFolder` the dev container was opened with, and to any harness following that convention. Edit it on the host.
 
-The image also installs [skills/gh-tokens](https://github.com/qdm12/basedevcontainer/tree/master/skills/gh-tokens) at `~/.agents/skills/gh-tokens/`, the directory the [Agent Skills](https://github.com/agentskills/agentskills) convention has agents search: Pi, Codex and OpenCode look there. Claude Code looks in `~/.claude/skills` instead, so `link-agent-skills` — the second half of the image's `postStartCommand` — links every skill of `~/.agents/skills` into the directories those agents search on their own. One file, found wherever an agent looks, and nothing to keep in sync. Note this installation does not override if there is already such a skill.
+The base image installs [skills/gh-tokens](https://github.com/qdm12/basedevcontainer/tree/master/skills/gh-tokens) at `~/.agents/skills/gh-tokens/`, the directory the [Agent Skills](https://github.com/agentskills/agentskills) convention has agents search: Pi, Codex and OpenCode look there. Claude Code looks in `~/.claude/skills` instead, so `link-agent-skills` - the second half of the image's `postStartCommand` - links every skill of `~/.agents/skills` into the directories those agents search on their own. One file, found wherever an agent looks, and nothing to keep in sync. Note this installation does not override if there is already such a skill.
 
 ### SSH keys
 
@@ -234,14 +237,17 @@ You have multiple ways to handle authentication with `gh`:
 
 ### `gh-token`
 
+The base image ships [`gh-token`](https://github.com/qdm12/basedevcontainer/blob/master/bin/gh-token), and the `devcontainer.json` bind mounts one token file per project, so `gh` works from the moment the container starts and an AI agent can act as several identities without a token ever landing in its environment.
+
 1. [Create a fine grained personal access token](https://github.com/settings/personal-access-tokens) limited to the repositories your project needs.
-2. On your host, (temporarily) set `localWorkspaceFolderBasename` to the directory name of your project, for example `localWorkspaceFolderBasename=widgets`, and then run this on the host:
+2. On your host, from the project root, so its name matches `${localWorkspaceFolderBasename}`:
 
     ```sh
-    mkdir -p ~/.config/devcontainer/$localWorkspaceFolderBasename
-    touch ~/.config/devcontainer/$localWorkspaceFolderBasename/gh-tokens.ini
-    chmod 600 ~/.config/devcontainer/$localWorkspaceFolderBasename/gh-tokens.ini
-    $EDITOR ~/.config/devcontainer/$localWorkspaceFolderBasename/gh-tokens.ini
+    project=$(basename "$PWD")
+    mkdir -p ~/.config/devcontainer/$project
+    touch ~/.config/devcontainer/$project/gh-tokens.ini
+    chmod 600 ~/.config/devcontainer/$project/gh-tokens.ini
+    $EDITOR ~/.config/devcontainer/$project/gh-tokens.ini
     ```
 
    Edit the file, with one ini section per token, for example:
@@ -259,7 +265,7 @@ You have multiple ways to handle authentication with `gh`:
             default = primary
     ```
 
-   `default` names the profile plain `gh` uses. It is optional with a single profile and required with several. `description` is read by nobody — it is there so a person, or an AI agent, can pick the right token without trying each of them.
+   `default` names the profile plain `gh` uses. It is optional with a single profile and required with several. `description` is read by nobody - it is there so a person, or an AI agent, can pick the right token without trying each of them.
 3. Start the container. Its `postStartCommand` runs `gh-token render`, using [`gh-token`](https://github.com/qdm12/basedevcontainer/blob/master/bin/gh-token), which reads your config.ini bind mounted from `${localEnv:HOME}/.config/devcontainer/${localWorkspaceFolderBasename}/gh-tokens.ini` to `~/.config/gh-tokens.ini`, and writes the default profile to `~/.config/gh/hosts.yml`; `gh auth status` then reports that account. Nothing goes over the network at start and no token lands in the environment.
 4. To act as another profile, name it in the command:
 
@@ -269,7 +275,7 @@ You have multiple ways to handle authentication with `gh`:
 
    The token is exported to that one command only, so the identity you act as stays in the command line rather than in global state. `gh-token --help` is the whole interface, and [`skills/gh-tokens/SKILL.md`](https://github.com/qdm12/basedevcontainer/blob/master/skills/gh-tokens/SKILL.md) is the same thing for agents.
 
-Editing the file takes effect at the next render — a container restart, or `gh-token render` by hand. If `~/.config/gh/hosts.yml` already held a `github.com` entry from `gh auth login`, it is kept under a `previous:` key in that file and a warning names it.
+Editing the file takes effect at the next render - a container restart, or `gh-token render` by hand. If `~/.config/gh/hosts.yml` already held a `github.com` entry from `gh auth login`, it is kept under a `previous:` key in that file and a warning names it.
 
 A file that holds no token is harmless: `gh-token render` says so and leaves `gh` unauthenticated, since a half-filled file must not stop the container from starting. An ambiguous default (several profiles, no `default`) is fatal instead, as picking one would decide which account signs your issues and pull requests.
 
@@ -317,10 +323,10 @@ See [docker/devcontainer.json](docker/devcontainer.json) for the Docker Desktop 
 
 It builds and cross-builds using the docker plugin buildx.
 
-A rootful dockerd socket belongs to `root:docker`, so the unprivileged user needs that group to open it. You have two options:
+A rootful dockerd socket belongs to `root:docker`, so the unprivileged user needs that group to open it. Uncomment the `// "--group-add=${localEnv:DOCKER_GID}",` line of the `runArgs` key in [.devcontainer/docker/devcontainer.json](docker/devcontainer.json) and give it the group of the socket, reported by `stat -c %g /var/run/docker.sock`, one of two ways:
 
-- Uncomment `// --group-add=$(stat -c %g /var/run/docker.sock)` in the `runArgs` key in [.devcontainer/docker/devcontainer.json](docker/devcontainer.json)
-- Set your host environment variable `export DOCKER_GID=$(stat -c %g /var/run/docker.sock)` and rebuild the container image. The [.devcontainer/docker/devcontainer.json](docker/devcontainer.json) already uses the host `DOCKER_GID` variable as its `DOCKER_GID` build argument.
+- keep `${localEnv:DOCKER_GID}` and export the value on the host: `export DOCKER_GID=$(stat -c %g /var/run/docker.sock)`. The extension substitutes it when it creates the container, so a changed value needs the container recreated (`Dev Containers: Rebuild Container`), not the image rebuilt
+- or replace `${localEnv:DOCKER_GID}` with the number itself, which survives a shell that never exported it
 
 **Docker Desktop / OrbStack / Colima**: their socket is world-writable, nothing to do.
 
@@ -354,3 +360,11 @@ Right after `podman run`, the Dev Containers CLI waits for the container `start`
 It mounts the host's `${XDG_RUNTIME_DIR}/podman/podman.sock` at the canonical `/var/run/docker.sock` inside the container. If your editor server does not export the environment variable `XDG_RUNTIME_DIR`, hardcode it in the [devcontainer.json](podman/devcontainer.json) mounts to the value given by running `echo "/run/user/$(id -u)"`. That way all `docker`, `docker compose` (default docker socket path) and `podman` (using `CONTAINER_HOST`) all work using the same socket path.
 
 The Docker buildx plugin is not supported by a Podman host, so `DOCKER_BUILDKIT=0` is set. Cross building is still possible.
+
+## Run as root
+
+For the occasional root command, keep the container unprivileged and exec in with `docker exec --user root <container> command`. In case you need to run the devcontainer as root, change in `devcontainer.json`:
+
+- set `"remoteUser": "root"`
+- for Podman only, remove `"--userns=keep-id"`
+- set (optional) `"HOME": "/home/user",` in `"containerEnv"` - root's home is /root, so none of the /home/user mounts reach it, unless you set `HOME` to this.

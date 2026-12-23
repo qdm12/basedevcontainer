@@ -1,23 +1,15 @@
 {
     // See https://containers.dev/implementors/json_reference/. The image's devcontainer.metadata
-    // label already provides part of this configuration, and the keys below win over it:
-    // see .devcontainer/README.md.
+    // label already provides part of this configuration. This file is merged into it key by key,
+    // and the merge is not uniform: see .devcontainer/README.md#where-the-configuration-lives.
     "name": "project-dev",
+    // Do not set "remoteUser" or "containerUser" numerically: same rule as in podman/devcontainer.json,
+    // the engine drops the container's ambient capabilities on any exec whose --user string does not
+    // match the stored one. Here the image's USER instruction stores the name `user`, so `-u 1000`
+    // runs at uid 1000 without the capabilities of `capAdd` below, while naming it `user` is safe -
+    // the reverse of podman, where --userns=keep-id stores the numeric `1000:1000` instead.
     "build": {
-        "dockerfile": "../Dockerfile",
-        // The unprivileged account the image creates and runs as (see the README,
-        // "Non-root user"). They must match the account the image runs as and the /home/user
-        // mount targets below. DOCKER_GID is read from the host environment, empty
-        // meaning the docker group is not created in the image: use
-        // DOCKER_GID=$(stat -c %g /var/run/docker.sock) to bake in the group allowed
-        // to open a rootful engine's socket. Docker Desktop needs nothing.
-        "args": {
-            "USERNAME": "user",
-            "GROUP_NAME": "user",
-            "USER_UID": "1000",
-            "USER_GID": "1000",
-            "DOCKER_GID": "${localEnv:DOCKER_GID}"
-        }
+        "dockerfile": "../Dockerfile"
     },
     "runArgs": [
         // Set `host.docker.internal` to match Docker Desktop setups, in case this is running
@@ -26,12 +18,22 @@
         // Set `host.containers.internal` to match Podman setups to simplify cross engine configuration
         "--add-host=host.containers.internal:host-gateway"
         // A rootful dockerd socket belongs to root:docker, so the unprivileged user needs
-        // its group to reach it. Grant it without rebuilding the image by uncommenting
-        // and adapting this line to the group ID of the socket
-        // (`stat -c %g /var/run/docker.sock`), or bake it in with the DOCKER_GID build
-        // argument. Docker Desktop sockets are world-writable and need nothing.
-        // "--group-add=1001",
+        // its group to reach it. Uncomment the line below and give it the group of the socket,
+        // from `stat -c %g /var/run/docker.sock`: keep the variable and export it on the host
+        // with `export DOCKER_GID=$(stat -c %g /var/run/docker.sock)`, which the extension
+        // substitutes when it creates the container - a new value then needs the container
+        // recreated; or replace `${localEnv:DOCKER_GID}` with the number itself. Nothing about
+        // the image is involved: the group is granted at container creation. Leave the line
+        // commented when there is no rootful socket to reach. Docker Desktop sockets are
+        // world-writable and need nothing.
+        // "--group-add=${localEnv:DOCKER_GID}",
     ],
+    // The engine also places these in the ambient set of the container's init process,
+    // so the unprivileged container user holds them without sudo.
+    "capAdd": [],
+    "securityOpt": [],
+    // The image's label carries ~/.ssh.sh and runs it before this command.
+    "postCreateCommand": "",
     // Mount the checkout at the SAME absolute path it has on the host. A path handed
     // to the host engine (`docker run -v $PWD/data:/data`, build contexts) then refers
     // to the same files inside and outside the container.
@@ -56,9 +58,11 @@
             "type": "bind"
         },
         // GitHub tokens of this repository, one file per project, never committed. Written by hand
-        // on the host, mode 600. gh-token renders its default profile into
-        // ~/.config/gh/hosts.yml when the container starts. See the README section "gh" and
-        // skills/gh-tokens/SKILL.md at the repository root.
+        // on the host, mode 600; read-only, so nothing running in the container can rewrite or
+        // delete it. gh-token, shipped by the base image, renders its default profile into
+        // ~/.config/gh/hosts.yml when the container starts. See the "gh" section of README.md next
+        // to this file, and the skill the base image ships:
+        // https://github.com/qdm12/basedevcontainer/blob/master/skills/gh-tokens/SKILL.md
         {
             "source": "${localEnv:HOME}/.config/devcontainer/${localWorkspaceFolderBasename}/gh-tokens.ini",
             "target": "/home/user/.config/gh-tokens.ini",
@@ -134,5 +138,14 @@
             "target": "/home/user/.config/containers/auth.json",
             "type": "bind"
         }
-    ]
+    ],
+    // Everything the image's devcontainer.metadata label already carries is left out here. Keys
+    // added below join the label's instead of replacing them: extensions concatenate, and settings
+    // override key by key. Only what this container adds should remain below.
+    "customizations": {
+        "vscode": {
+            "extensions": [],
+            "settings": {}
+        }
+    }
 }
