@@ -52,7 +52,7 @@ Base Alpine development container for Visual Studio Code, used as base image by 
   - With [Logo LS](https://github.com/Yash-Handa/logo-ls) as a replacement for `ls`
     - Shows information on login; easily extensible
 - Runs as an unprivileged user (`user`, uid/gid `1000` by default, configurable), see [Non-root user](#non-root-user)
-  - `apk` (Alpine) and `apt-get` (Debian) install packages from that user, no sudo involved
+  - System packages are installed as root, see [Root user](#root-user)
 - Cross platform
   - Use the host SSH agent or bind mount your SSH keys
   - Manage your host Docker from within the dev container on Linux, MacOS and Windows
@@ -104,15 +104,20 @@ The non root user is configurable with container build arguments, defined both i
 
 The unprivileged account:
 
-- owns its home, and the state directories of the package manager, so it can install and remove packages without `sudo` or `doas`
-- can write to a directory a package may add or remove a file in (`/usr/local/bin`, `/etc/ssl/certs`, `/var/log`...), which all belong to `$GROUP_NAME` and are group-writable.
+- owns its home, and nothing else: every other directory belongs to root and is read-only for it, so it cannot install system packages
 - can only read and execute files installed in the container image and setup by the container engine
 - cannot read `/root` and `/etc/shadow`
 
-On system package management, note:
+Installing a system package is a root operation, so:
 
-- it cannot replace a file the image already has installed, since those keep their root ownership
-- for the Debian container, some packages have maintainer scripts that insist on running as root, and will fail to install (i.e. `dbus`); the fix is to finish the job as root for example `docker exec --user root <container-name> sh -c 'apt-get install -y dbus && dpkg --configure -a'`
+```sh
+# Alpine
+docker exec --user root <container-name> apk add bind-tools
+# Debian
+docker exec --user root <container-name> sh -c 'apt-get update && apt-get install -y dbus'
+```
+
+A project's own tooling is unaffected: `uv add X`, `npm install X` and `go install X` write into the project or into `$HOME`, both owned by the account.
 
 ## Root user
 

@@ -126,17 +126,17 @@ RUN set -eux && \
     done
 
 # Docker CLI
-COPY --chown="${USER_UID}:${USER_GID}" --from=docker /bin /usr/local/bin/docker
+COPY --chown=root:root --chmod=755 --from=docker /bin /usr/local/bin/docker
 ENV DOCKER_BUILDKIT=1
 
 # Docker compose
-COPY --chown="${USER_UID}:${USER_GID}" --from=compose /bin /usr/libexec/docker/cli-plugins/docker-compose
+COPY --chown=root:root --chmod=755 --from=compose /bin /usr/libexec/docker/cli-plugins/docker-compose
 ENV COMPOSE_DOCKER_CLI_BUILD=1
 RUN echo "alias docker-compose='docker compose'" >> "${USER_HOME}/.zshrc"
 RUN ln -sf /usr/libexec/docker/cli-plugins/docker-compose /usr/local/bin/docker-compose
 
 # Buildx plugin
-COPY --chown="${USER_UID}:${USER_GID}" --from=buildx /bin /usr/libexec/docker/cli-plugins/docker-buildx
+COPY --chown=root:root --chmod=755 --from=buildx /bin /usr/libexec/docker/cli-plugins/docker-buildx
 
 # Podman
 RUN apt-get update -y && \
@@ -145,11 +145,11 @@ RUN apt-get update -y && \
     rm -r /var/cache/* /var/lib/apt/lists/*
 
 # Logo ls
-COPY --chown="${USER_UID}:${USER_GID}" --from=logo-ls /bin /usr/local/bin/logo-ls
+COPY --chown=root:root --chmod=755 --from=logo-ls /bin /usr/local/bin/logo-ls
 RUN echo "alias ls='logo-ls'" >> "${USER_HOME}/.zshrc"
 
 # Bit
-COPY --chown="${USER_UID}:${USER_GID}" --from=bit /bin /usr/local/bin/bit
+COPY --chown=root:root --chmod=755 --from=bit /bin /usr/local/bin/bit
 ARG TARGETPLATFORM
 RUN if [ "${TARGETPLATFORM}" != "linux/s390x" ]; then \
     # Completion appends to the shell configuration file of the account running it, resolved
@@ -158,49 +158,21 @@ RUN if [ "${TARGETPLATFORM}" != "linux/s390x" ]; then \
     echo y | su -s /bin/sh -c "bit complete" "${USERNAME}"; \
     fi
 
-COPY --chown="${USER_UID}:${USER_GID}" --from=gh /bin /usr/local/bin/gh
+COPY --chown=root:root --chmod=755 --from=gh /bin /usr/local/bin/gh
 
-COPY --chown="${USER_UID}:${USER_GID}" --from=rumdl /bin /usr/local/bin/rumdl
+COPY --chown=root:root --chmod=755 --from=rumdl /bin /usr/local/bin/rumdl
 
-COPY --chown="${USER_UID}:${USER_GID}" --from=devtainr /devtainr /usr/local/bin/devtainr
+COPY --chown=root:root --chmod=755 --from=devtainr /devtainr /usr/local/bin/devtainr
 
 # gh-token: gives the container the GitHub token of the repository it was started in, taken from
 # that project's own gh-tokens.ini.
 # link-agent-skills makes the skills below findable by every agent.
-COPY --chown="${USER_UID}:${USER_GID}" --chmod=755 bin/gh-token bin/link-agent-skills /usr/local/bin/
+COPY --chown=root:root --chmod=755 bin/gh-token bin/link-agent-skills /usr/local/bin/
 
 # The skill to use gh-tokens, so an agent in any project started from this image knows the interface.
 # It goes to .agents/skills, the discovery path Pi, Codex and OpenCode share. Claude Code reads
 # ~/.claude/skills instead, so link-agent-skills links it there when the container starts.
 COPY --chown="${USER_UID}:${USER_GID}" skills/gh-tokens ${USER_HOME}/.agents/skills/gh-tokens
-
-# dpkg refuses to unpack when it is not run by root unless told otherwise; with
-# force-not-root its maintainer scripts run as the calling user and their root-only
-# steps fail softly.
-# The rest is write access for package management: apt/dpkg state, plus every
-# directory a package may create or remove files in. Existing files keep their root
-# ownership, so they stay read-only for ${USERNAME}.
-RUN set -eux && \
-    # /var/cache/man is deleted by the cleanup of every apt layer, and man-db's trigger
-    # recreates it with `install -d -o man -g man`, which only root can do: create it here
-    # so the check in its script skips that chown, otherwise every apt install fails.
-    mkdir -p /etc/dpkg/dpkg.cfg.d /var/log/apt /var/cache/debconf /var/cache/man /var/lib/man-db /run/lock && \
-    printf 'force-not-root\n' > /etc/dpkg/dpkg.cfg.d/99-nonroot && \
-    for path in /etc/apt /etc/alternatives /etc/dpkg /var/lib/apt /var/cache/apt /var/lib/dpkg /var/cache/debconf /var/cache/man /var/lib/man-db /var/log /run/lock; do \
-    if [ -e "${path}" ]; then chown -R "${USER_UID}:${USER_GID}" "${path}"; fi; \
-    done && \
-    # ldconfig rewrites this one on every install, and it is owned by root otherwise
-    if [ -e /etc/ld.so.cache ]; then chown "${USER_UID}:${USER_GID}" /etc/ld.so.cache; fi && \
-    # ${USER_HOME} is not in the list below: it already belongs to ${USERNAME}, and making it
-    # group-writable would loosen ${USER_HOME}/.ssh too.
-    for dir in /usr /etc /var /opt /srv /run; do \
-    find "${dir}" -xdev -type d -exec chgrp "${USER_GID}" {} + && \
-    find "${dir}" -xdev -type d -exec chmod g+w {} +; \
-    done && \
-    for file in /etc/shadow /etc/gshadow; do \
-    if [ -f "${file}" ]; then chmod 640 "${file}"; fi; \
-    done && \
-    chmod 700 /root
 
 # Dev container metadata, read from the image by the VSCode Dev Containers extension and by
 # the Dev Containers CLI: https://containers.dev/implementors/spec/#image-metadata

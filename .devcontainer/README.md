@@ -363,7 +363,7 @@ The Docker buildx plugin is not supported by a Podman host, so `DOCKER_BUILDKIT=
 
 ## Run as root
 
-For the occasional root command, keep the container unprivileged and exec in with `docker exec --user root <container> command`. In case you need to run the devcontainer as root, change in `devcontainer.json`:
+For the occasional root command, keep the container unprivileged and exec in with `docker exec --user root <container> command`. Installing a system package is one of those: the unprivileged account owns nothing outside its home, so nothing a package installs into is writable by it, see [Non-root user](https://github.com/qdm12/basedevcontainer/blob/master/README.md#non-root-user). In case you need to run the devcontainer as root, change in `devcontainer.json`:
 
 - set `"remoteUser": "root"`
 - for Podman only, remove `"--userns=keep-id"`
