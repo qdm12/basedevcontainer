@@ -58,6 +58,7 @@ Base Alpine development container for Visual Studio Code, used as base image by 
   - Manage your host Docker from within the dev container on Linux, MacOS and Windows
 - Docker uses buildkit by default, with the latest Docker client binary.
 - Compatible with both the Docker and Podman engines
+- Bootable on [GitHub Codespaces](.devcontainer/README.md#github-codespaces) with a configuration of its own, needing nothing installed
 - Extensible with docker-compose.yml
 - Supports SSH keys with Linux, OSX and Windows
 
@@ -68,6 +69,8 @@ Base Alpine development container for Visual Studio Code, used as base image by 
 - [VS code](https://code.visualstudio.com/download) installed
 - [VS code dev containers extension](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers) installed
 
+On GitHub Codespaces none of these are needed: Codespaces builds and runs the container in a virtual machine of its own, see [GitHub Codespaces](.devcontainer/README.md#github-codespaces).
+
 ## Setup for a project
 
 1. Download this repository and put the `.devcontainer` directory in your project.
@@ -75,12 +78,14 @@ Base Alpine development container for Visual Studio Code, used as base image by 
 
     ```sh
     # we assume you are in /yourpath/myproject
-    mkdir -p .devcontainer/docker .devcontainer/podman
+    mkdir -p .devcontainer/docker .devcontainer/podman .devcontainer/codespaces
     wget -qO .devcontainer/README.md https://raw.githubusercontent.com/qdm12/basedevcontainer/master/.devcontainer/README.md
     wget -qO .devcontainer/.dockerignore https://raw.githubusercontent.com/qdm12/basedevcontainer/master/.devcontainer/.dockerignore
     wget -qO .devcontainer/Dockerfile https://raw.githubusercontent.com/qdm12/basedevcontainer/master/.devcontainer/Dockerfile
     wget -qO .devcontainer/docker/devcontainer.json https://raw.githubusercontent.com/qdm12/basedevcontainer/master/.devcontainer/docker/devcontainer.json
     wget -qO .devcontainer/podman/devcontainer.json https://raw.githubusercontent.com/qdm12/basedevcontainer/master/.devcontainer/podman/devcontainer.json
+    wget -qO .devcontainer/codespaces/devcontainer.json https://raw.githubusercontent.com/qdm12/basedevcontainer/master/.devcontainer/codespaces/devcontainer.json
+    wget -qO .devcontainer/codespaces/Dockerfile https://raw.githubusercontent.com/qdm12/basedevcontainer/master/.devcontainer/codespaces/Dockerfile
     ```
 
 1. If you have a *.vscode/settings.json*, eventually move the settings to *`.devcontainer/*/devcontainer.json`* in the `"settings"` section as *.vscode/settings.json* take precedence over the settings defined in *.devcontainer/devcontainer.json*.
@@ -136,6 +141,8 @@ The shell prints `Running as root` at startup, so you always know which account 
 ### `devcontainer.json`
 
 A part of the configuration of the dev container is baked in the image as a `devcontainer.metadata` label and can be merged with configuration from a `devcontainer.json` file. See [where the configuration lives](https://github.com/qdm12/basedevcontainer/blob/master/.devcontainer/README.md#where-the-configuration-lives) for more details.
+
+There is one configuration per target: `docker` and `podman` for the two engines, both mounting the host's engine socket and your SSH agent, and `codespaces` for [GitHub Codespaces](.devcontainer/README.md#github-codespaces), which has no host to mount anything from and builds a Debian image - the dev container features being Debian-only.
 
 ### `docker-compose.yml`
 

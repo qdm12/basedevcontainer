@@ -166,7 +166,7 @@ LABEL devcontainer.metadata="[ \
         \"postCreateCommand\": \"~/.ssh.sh\", \
         \"postStartCommand\": \"gh-token render && link-agent-skills\", \
         \"containerEnv\": { \
-            \"TZ\": \"\${localEnv:TZ}\", \
+            \"TZ\": \"\${localEnv:TZ:UTC}\", \
             \"SSH_AUTH_SOCK\": \"/tmp/ssh-agent.sock\" \
         }, \
         \"customizations\": {\"vscode\": { \

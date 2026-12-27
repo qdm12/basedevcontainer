@@ -41,12 +41,13 @@ indent = 2
 
 [MD044]
 # Proper names that should be capitalized correctly
-names = ["Markdown", "GitHub", "Github"]
+names = ["Markdown", "GitHub", "Codespaces"]
 
 [MD063]
 # Headings casing
 # https://github.com/rvben/rumdl/blob/main/docs/md063.md
 style = "sentence-case"
+ignore-words = ["GitHub", "Codespaces"]
 
 [MD076]
 style = "tight"

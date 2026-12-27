@@ -2,13 +2,15 @@
 
 Development container that can be used with VSCode.
 
-It works on Linux, Windows (WSL2) and OSX.
+It works on Linux, Windows (WSL2), OSX and on [GitHub Codespaces](#github-codespaces).
 
 ## Requirements
 
 - [VS code](https://code.visualstudio.com/download) installed
 - [VS code dev containers extension](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers) installed
 - [Docker](https://www.docker.com) **or** [Podman](https://podman.io) installed and running
+
+On GitHub Codespaces nothing needs to be installed: Codespaces builds and runs the container in a virtual machine of its own, see [GitHub Codespaces](#github-codespaces).
 
 ## Where the configuration lives
 
@@ -18,13 +20,13 @@ A part of the configuration of this dev container is baked into the container im
 | --- | --- |
 | `postCreateCommand` | [`~/.ssh.sh`](https://github.com/qdm12/basedevcontainer/blob/master/.ssh.sh) |
 | `postStartCommand` | `gh-token render && link-agent-skills`, see the [`gh`](#gh) section and [Agent context](#agent-context) |
-| `containerEnv` | `TZ`, read from the host variable of the same name, and `SSH_AUTH_SOCK=/tmp/ssh-agent.sock` |
+| `containerEnv` | `TZ`, read from the host variable of the same name and `UTC` when that is unset, and `SSH_AUTH_SOCK=/tmp/ssh-agent.sock` |
 | `customizations.vscode` | the VSCode extensions and settings |
 
-What are left in `devcontainer.json` ([docker](docker/devcontainer.json) or [podman](podman/devcontainer.json)) are:
+What are left in `devcontainer.json` ([`docker`](docker/devcontainer.json), [`podman`](podman/devcontainer.json) or [`codespaces`](codespaces/devcontainer.json)) are:
 
 - what the Dockerfile label cannot carry: `name`, `build`, `runArgs`, `workspaceFolder`
-- the volume mounts, to ease modifications and be easily commented if needed
+- the volume mounts, to ease modifications and be easily commented if needed (none in [`codespaces`](codespaces/devcontainer.json), which has no host to mount from)
 - for [podman](podman/devcontainer.json) only, `CONTAINER_HOST` and `DOCKER_BUILDKIT`: the image cannot know which engine you drive.
 
 Your `devcontainer.json` is applied after the label and merges information differently:
@@ -36,6 +38,8 @@ Your `devcontainer.json` is applied after the label and merges information diffe
 - `customizations.vscode.settings` are defaults for the container, and can be overridden key by key.
 
 ## Setup
+
+For GitHub Codespaces, see [the GitHub Codespaces section](#github-codespaces) and skip this.
 
 1. This dev container expects to bind mount several files directly, so they must exist on the host, even if empty. Run these from your project directory:
 
@@ -368,3 +372,30 @@ For the occasional root command, keep the container unprivileged and exec in wit
 - set `"remoteUser": "root"`
 - for Podman only, remove `"--userns=keep-id"`
 - set (optional) `"HOME": "/home/user",` in `"containerEnv"` - root's home is /root, so none of the /home/user mounts reach it, unless you set `HOME` to this.
+
+## GitHub Codespaces
+
+[`codespaces/devcontainer.json`](codespaces/devcontainer.json) is the configuration for [GitHub Codespaces](https://docs.github.com/en/codespaces/setting-up-your-project-for-codespaces/adding-a-dev-container-configuration/introduction-to-dev-containers). Note it is Debian-based because many features of Codespaces only work on Debian ([devcontainers/features#751](https://github.com/devcontainers/features/issues/751)).
+
+What differs from running it locally (`docker`, `podman`):
+
+- Bind mounts do not exist: no ssh socket, host container engine socket, user `AGENTS.md`, `gh-tokens.ini`, shell history, or git config.
+- Codespaces clones the repository into `/workspaces` and mounts it itself; that directory is the only thing that persists.
+- `gh` is pre-authenticated from an automatically injected `GITHUB_TOKEN`, so `gh-token` and `gh-tokens.ini` do not work.
+- `git` works over HTTPS, with the credential helper Codespaces installs. That token has read-write access to the repository the codespace was created from; the other repositories a codespace needs are declared with `customizations.codespaces.repositories`.
+- Container engine: Docker-in-Docker is **on** using
+
+  ```jsonc
+  "features": {"ghcr.io/devcontainers/features/docker-in-docker:4": {"moby": false, "dockerDashComposeVersion": "none"}},
+  ```
+
+  The feature starts `dockerd` with `sudo`, which is why [`codespaces/Dockerfile`](codespaces/Dockerfile) exists: it adds sudo and a passwordless rule for this configuration alone, scoped to root and to the image's uid.
+
+  Alternatively, to share the VM's engine instead of nesting one:
+
+  ```jsonc
+  "features": {"ghcr.io/devcontainers/features/docker-outside-of-docker:1": {}},
+  "mounts": [{"source": "/var/run/docker.sock", "target": "/var/run/docker-host.sock", "type": "bind"}],
+  ```
+
+  The socket is the one bind mount Codespaces honours. Access to it is by group, and the group id of the VM's socket is not a constant: if `docker ps` answers `permission denied while trying to connect to the docker API`, read the id with `stat -c '%g' /var/run/docker-host.sock` and pass it to the container with `"runArgs": ["--group-add", "<id>"]`. The feature can proxy the socket instead, with `"alwaysUseSocketProxy": true`, which sidesteps the id - but that proxy drops whatever the engine answers more than half a second after the request, and drops it silently ([devcontainers/features#483](https://github.com/devcontainers/features/issues/483), closed with the fix still open as [PR #1762](https://github.com/devcontainers/features/pull/1762)), so it is not recommended.

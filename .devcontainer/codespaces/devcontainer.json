@@ -1,0 +1,74 @@
+{
+    // GitHub Codespaces configuration. See https://containers.dev/implementors/json_reference/
+    "name": "project-dev",
+    "build": {
+        // Debian, not Alpine: the dev container features - Docker-in-Docker first among them - are
+        // Debian-only (https://github.com/devcontainers/features/issues/751), and Codespaces builds
+        // and caches the image of a configuration itself, which wants a conventional base.
+        "dockerfile": "Dockerfile"
+    },
+    // The image's ENTRYPOINT is /bin/zsh with no CMD, so run as given the container would exit
+    // immediately. overrideCommand replaces the entrypoint with sleep infinity; that is already
+    // the dev container default, spelled out here because the entrypoint is unusual. The
+    // Docker-in-Docker feature below takes that entrypoint over - it becomes
+    // /usr/local/share/docker-init.sh, which starts dockerd and then execs "$@" - so this line is
+    // what keeps the container alive in that case too.
+    "overrideCommand": true,
+    // Keep the image's own hooks - ~/.ssh.sh, then gh-token render && link-agent-skills - and add
+    // nothing. Lifecycle commands are collected, not replaced, so an empty string here adds an
+    // empty command. It is there for a second reason: Codespaces runs its own automatic setup
+    // (npm install, pip install, ...) when a configuration specifies no postCreateCommand at all.
+    "postCreateCommand": "",
+    // Container engine inside the codespace: Docker-in-Docker, on. The feature declares
+    // "privileged": true, brings its own dockerd, and keeps its own image store.
+    // To share the VM's engine instead, see .devcontainer/README.md#a-container-engine-inside-the-codespace.
+    "features": {
+        "ghcr.io/devcontainers/features/docker-in-docker:4": {
+            // Moby packages are not published for Debian trixie, the base of this image.
+            "moby": false,
+            // the standalone docker-compose the feature would install collides with the one docker-ce-cli
+            // already provides, and that aborts the whole feature install.
+            "dockerDashComposeVersion": "none"
+        }
+    },
+    "containerEnv": {
+        // The image's label sets SSH_AUTH_SOCK=/tmp/ssh-agent.sock, which the engine
+        // configurations fill by bind mounting the host's SSH agent. A codespace has no such
+        // agent, so clear it. Codespaces authenticates git over HTTPS with the GITHUB_TOKEN
+        // it injects, so pushing works without SSH.
+        "SSH_AUTH_SOCK": ""
+        // TZ is read from the host by the image's label, with UTC as its default. The host here
+        // is a cloud machine, so pin your own if you want meaningful timestamps:
+        // "TZ": "Europe/Paris",
+    },
+    // Default machine type Codespaces uses
+    "hostRequirements": {
+        "cpus": 2,
+        "memory": "8gb",
+        "storage": "32gb"
+    },
+    // Everything the image's devcontainer.metadata label already carries is left out here. Keys
+    // added below join the label's instead of replacing them: extensions concatenate, and settings
+    // override key by key. Only what this container adds should remain below.
+    "customizations": {
+        "vscode": {
+            "extensions": [],
+            "settings": {
+                // Same reason as containerEnv.SSH_AUTH_SOCK: integrated terminals would otherwise
+                // inherit the dangling agent socket path from the label.
+                "terminal.integrated.env.linux": {
+                    "SSH_AUTH_SOCK": ""
+                }
+            }
+        },
+        "codespaces": {
+            // Files to open when the codespace is created, relative to the repository root:
+            //"openFiles": ["README.md"],
+            // Repositories beyond this one that the codespace may need, each with the permission
+            // it needs, which the creator is asked to authorize:
+            //"repositories": {"acme/widgets": {"permissions": {"issues": "write"}}},
+            // Redundant with the empty postCreateCommand above, but explicit:
+            //"disableAutomaticConfiguration": true,
+        }
+    }
+}
